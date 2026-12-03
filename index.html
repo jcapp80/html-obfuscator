@@ -80,11 +80,12 @@
 
   <div class="row">
     <select id="mode">
-      <option value="xor">Strong XOR Obfuscation</option>
-      <option value="pwd">Password Lock (Encrypted)</option>
+      <option value="both">Strong XOR + Password Lock</option>
+      <option value="xor">Strong XOR Obfuscation Only</option>
+      <option value="pwd">Password Lock Only (AES-GCM)</option>
     </select>
     <input type="password" id="pwd"
-           placeholder="Password (only for Password Lock)">
+           placeholder="Enter password to lock HTML">
   </div>
 
   <div class="row">
@@ -185,16 +186,23 @@
         "document.close();}catch(x){alert('Wrong password');}" +
         "})();<\/script>";
     }
-
     document.getElementById("runBtn").onclick = async function() {
       const raw = srcEl.value;
       if (!raw.trim()) {
         setDiag("Paste HTML or upload a file first.", true);
         return;
       }
-      if (modeEl.value === "pwd") {
+      if (modeEl.value === "both") {
         if (!pwdEl.value) {
-          setDiag("Enter a password for Password Lock.", true);
+          setDiag("Enter a password to lock HTML.", true);
+          return;
+        }
+        const locked = await makeLock(raw, pwdEl.value);
+        outEl.value = makeXor(locked);
+        setDiag("XOR obfuscated + AES-GCM locked.", false);
+      } else if (modeEl.value === "pwd") {
+        if (!pwdEl.value) {
+          setDiag("Enter a password to lock HTML.", true);
           return;
         }
         outEl.value = await makeLock(raw, pwdEl.value);
@@ -229,4 +237,3 @@
   </script>
 </body>
 </html>
-
