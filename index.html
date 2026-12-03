@@ -1,1 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+  <title>HTML Obfuscator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: monospace;
+      padding: 20px;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.25rem;
+      color: #58a6ff;
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    select,
+    input,
+    textarea {
+      background: #161b22;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    select,
+    input {
+      flex: 1;
+      min-width: 200px;
+    }
+    textarea {
+      width: 100%;
+      height: 180px;
+      margin-bottom: 12px;
+      resize: vertical;
+    }
+    button {
+      background: #238636;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.alt {
+      background: #30363d;
+    }
+    #diag {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: #3fb950;
+    }
+    #diag.err {
+      color: #f85149;
+    }
+  </style>
+</head>
+<body>
+  <h1>HTML OBFUSCATOR</h1>
+
+  <div class="row">
+    <select id="mode">
+      <option value="xor">Strong XOR Obfuscation</option>
+      <option value="pwd">Password Lock (Encrypted)</option>
+    </select>
+    <input type="password" id="pwd"
+           placeholder="Password (only for Password Lock)">
+  </div>
+
+  <div class="row">
+    <input type="file" id="fileIn" accept=".html,.htm,.txt">
+    <button id="runBtn">Obfuscate HTML</button>
+    <button id="clearBtn" class="alt">Clear</button>
+  </div>
+
+  <textarea id="src"
+    placeholder="Upload a file above or paste HTML here..."></textarea>
+
+  <textarea id="out" readonly
+    placeholder="Obfuscated HTML will appear here..."></textarea>
+
+  <div class="row">
+    <button id="copyBtn" class="alt">Copy Output</button>
+    <button id="dlBtn">Download .HTML</button>
+  </div>
+
+  <div id="diag">[DIAG] Ready.</div>
+  <script>
+    const diag = document.getElementById("diag");
+    function setDiag(msg, isErr) {
+      diag.textContent = "[DIAG] " + msg;
+      diag.className = isErr ? "err" : "";
+    }
+    window.onerror = function(msg, url, line) {
+      setDiag("Error line " + line + ": " + msg, true);
+      return false;
+    };
+
+    const srcEl = document.getElementById("src");
+    const outEl = document.getElementById("out");
+    const modeEl = document.getElementById("mode");
+    const pwdEl = document.getElementById("pwd");
+
+    document.getElementById("fileIn").onchange = function(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = function(ev) {
+        srcEl.value = ev.target.result;
+        setDiag("Loaded file: " + f.name, false);
+      };
+      r.readAsText(f);
+    };
+
+    function makeXor(html) {
+      const key = Math.floor(Math.random() * 200) + 33;
+      const bytes = new TextEncoder().encode(html);
+      const arr = [];
+      for (let i = 0; i < bytes.length; i++) {
+        arr.push(bytes[i] ^ ((key + i) & 255));
+      }
+      const b64 = btoa(String.fromCharCode.apply(null, arr));
+      return "<!DOCTYPE html><script>(function(){" +
+        "var s=atob('" + b64 + "'),u=new Uint8Array(s.length);" +
+        "for(var i=0;i<s.length;i++){" +
+        "u[i]=s.charCodeAt(i)^((" + key + "+i)&255);}" +
+        "document.open();" +
+        "document.write(new TextDecoder().decode(u));" +
+        "document.close();})();<\/script>";
+    }
+    async function makeLock(html, pass) {
+      const enc = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const km = await crypto.subtle.importKey(
+        "raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]
+      );
+      const key = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: salt, iterations: 100000,
+          hash: "SHA-256" },
+        km, { name: "AES-GCM", length: 256 }, false, ["encrypt"]
+      );
+      const ct = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: iv }, key, enc.encode(html)
+      );
+      const pack = function(b) {
+        return btoa(String.fromCharCode.apply(null,
+          new Uint8Array(b)));
+      };
+      return "<!DOCTYPE html><script>(async function(){" +
+        "var p=prompt('Enter password:');if(!p)return;" +
+        "var b=function(s){return Uint8Array.from(atob(s)," +
+        "function(c){return c.charCodeAt(0);});};" +
+        "try{var e=new TextEncoder();" +
+        "var km=await crypto.subtle.importKey('raw'," +
+        "e.encode(p),'PBKDF2',false,['deriveKey']);" +
+        "var k=await crypto.subtle.deriveKey({name:'PBKDF2'," +
+        "salt:b('" + pack(salt) + "'),iterations:100000," +
+        "hash:'SHA-256'},km,{name:'AES-GCM',length:256}," +
+        "false,['decrypt']);" +
+        "var pt=await crypto.subtle.decrypt({name:'AES-GCM'," +
+        "iv:b('" + pack(iv) + "')},k,b('" + pack(ct) + "'));" +
+        "document.open();" +
+        "document.write(new TextDecoder().decode(pt));" +
+        "document.close();}catch(x){alert('Wrong password');}" +
+        "})();<\/script>";
+    }
+
+    document.getElementById("runBtn").onclick = async function() {
+      const raw = srcEl.value;
+      if (!raw.trim()) {
+        setDiag("Paste HTML or upload a file first.", true);
+        return;
+      }
+      if (modeEl.value === "pwd") {
+        if (!pwdEl.value) {
+          setDiag("Enter a password for Password Lock.", true);
+          return;
+        }
+        outEl.value = await makeLock(raw, pwdEl.value);
+        setDiag("Encrypted with AES-GCM password lock.", false);
+      } else {
+        outEl.value = makeXor(raw);
+        setDiag("Obfuscated with XOR cipher.", false);
+      }
+    };
+
+    document.getElementById("clearBtn").onclick = function() {
+      srcEl.value = "";
+      outEl.value = "";
+      setDiag("Cleared.", false);
+    };
+
+    document.getElementById("copyBtn").onclick = function() {
+      if (!outEl.value) return;
+      navigator.clipboard.writeText(outEl.value);
+      setDiag("Copied to clipboard.", false);
+    };
+
+    document.getElementById("dlBtn").onclick = function() {
+      if (!outEl.value) return;
+      const blob = new Blob([outEl.value], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "obfuscated.html";
+      a.click();
+      setDiag("Downloaded obfuscated.html", false);
+    };
+  </script>
+</body>
+</html>
 
