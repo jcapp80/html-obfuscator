@@ -13,11 +13,13 @@ Hosted on GitHub Pages:
 
 - **File Upload & Paste:** Load `.html`, `.htm`, or `.txt` files
   directly or paste raw HTML code into the input box.
-- **Strong XOR Obfuscation:** Encodes HTML bytes using a rolling XOR
-  key and Base64 self-rendering wrapper to hide source markup.
-- **Password Lock (AES-GCM):** Encrypts HTML with 256-bit AES-GCM and
-  PBKDF2 key derivation so the page prompts for a password before
-  rendering.
+- **Strong XOR + Password Lock (Default):** Encrypts your HTML with
+  256-bit AES-GCM and wraps the entire loader inside a rolling XOR
+  cipher so both the source markup and loader are hidden.
+- **Strong XOR Obfuscation Only:** Encodes HTML bytes using a rolling
+  XOR key and Base64 self-rendering wrapper without a password.
+- **Password Lock Only (AES-GCM):** Encrypts HTML with 256-bit AES-GCM
+  and PBKDF2 key derivation so the page prompts for a password.
 - **Copy & Download:** Copy the protected code to your clipboard or
   download it immediately as `obfuscated.html`.
 - **Self-Healing Diagnostics:** Built-in `[DIAG]` status bar reports
@@ -27,7 +29,8 @@ Hosted on GitHub Pages:
 
 1. Open `index.html` in any modern browser or visit the GitHub Pages
    link.
-2. Select **Strong XOR Obfuscation** or **Password Lock (Encrypted)**.
+2. Choose **Strong XOR + Password Lock** (or another mode) and enter
+   a password if locking.
 3. Upload an HTML/text file or paste your HTML into the top text area.
 4. Click **Obfuscate HTML**, then click **Copy Output** or
    **Download .HTML**.
